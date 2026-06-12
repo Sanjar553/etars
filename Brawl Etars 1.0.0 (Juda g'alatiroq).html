@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Brawlerlar Jangi - Arena</title>
+    <!-- Tailwind CSS modern UI yaratish uchun -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            overflow: hidden;
+            background-color: #0b0f19;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+        canvas {
+            image-rendering: pixelated;
+        }
+        /* Custom neon shadows for UI */
+        .neon-border {
+            box-shadow: 0 0 15px rgba(234, 179, 8, 0.4);
+        }
+        .brawler-card {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col justify-center items-center relative">
+
+    <!-- OVOZ CHALISHNI FAOLASHTIRISH VA BOSHLANG'ICH EKRAN -->
+    <div id="start-screen" class="absolute inset-0 bg-slate-950/98 z-50 flex flex-col items-center justify-center p-4 text-white text-center">
+        <div class="max-w-xl w-full bg-slate-900 border-4 border-yellow-500 rounded-3xl p-6 shadow-2xl neon-border transform scale-100 transition-transform">
+            <h1 class="text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 via-orange-500 to-red-500 mb-2 tracking-wider uppercase drop-shadow-lg">Brawl Arena</h1>
+            <p class="text-xs text-slate-400 mb-6 font-medium">Barcha botlarni mag'lub etib, Showdown arenasining yagona g'olibiga aylaning!</p>
+            
+            <h2 class="text-lg font-bold text-yellow-400 mb-3 text-left flex items-center gap-2">
+                <span>🛡️</span> Qahramoningizni tanlang:
+            </h2>
+            
+            <div class="grid grid-cols-3 gap-3 mb-6" id="brawler-selector">
+                <!-- Colt Card -->
+                <button onclick="selectBrawler('colt')" id="btn-colt" class="brawler-card p-3 rounded-2xl bg-slate-800 border-4 border-yellow-500 flex flex-col items-center hover:bg-slate-700/80">
+                    <div class="w-14 h-14 bg-gradient-to-tr from-blue-600 to-sky-400 rounded-full flex items-center justify-center text-3xl mb-2 shadow-inner">🤠</div>
+                    <span class="font-extrabold text-sm">Kolt</span>
+                    <span class="text-[9px] text-blue-300 font-semibold tracking-wider">TEZKOR O'QCHI</span>
+                </button>
+                <!-- Shelly Card -->
+                <button onclick="selectBrawler('shelly')" id="btn-shelly" class="brawler-card p-3 rounded-2xl bg-slate-850 border-4 border-transparent flex flex-col items-center hover:bg-slate-700/80">
+                    <div class="w-14 h-14 bg-gradient-to-tr from-purple-600 to-fuchsia-400 rounded-full flex items-center justify-center text-3xl mb-2 shadow-inner">👩‍🎤</div>
+                    <span class="font-extrabold text-sm">Shelli</span>
+                    <span class="text-[9px] text-purple-300 font-semibold tracking-wider">SHATGANCHI</span>
+                </button>
+                <!-- Primo Card -->
+                <button onclick="selectBrawler('primo')" id="btn-primo" class="brawler-card p-3 rounded-2xl bg-slate-850 border-4 border-transparent flex flex-col items-center hover:bg-slate-700/80">
+                    <div class="w-14 h-14 bg-gradient-to-tr from-red-600 to-orange-500 rounded-full flex items-center justify-center text-3xl mb-2 shadow-inner">🤼‍♂️</div>
+                    <span class="font-extrabold text-sm">Primo</span>
+                    <span class="text-[9px] text-red-300 font-semibold tracking-wider">POLVON</span>
+                </button>
+            </div>
+
+            <!-- Qahramon Haqida batafsil ma'lumot va stats barlar -->
+            <div id="brawler-info" class="bg-slate-950 p-4 rounded-2xl mb-6 text-sm text-left border border-slate-800">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 id="info-name" class="font-black text-yellow-400 text-lg">Kolt</h3>
+                    <span id="info-super-name" class="text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded-full font-bold">Super: O'q Bo'roni 🌪️</span>
+                </div>
+                <p id="info-desc" class="text-xs text-slate-300 mb-3">Uzoq masofaga aniq va ketma-ket o'q otadi. Salomatligi kamroq, ammo juda tezkor.</p>
+                
+                <!-- Stat progress barlari -->
+                <div class="space-y-1.5 text-[10px] font-bold text-slate-400">
+                    <div>
+                        <div class="flex justify-between mb-0.5"><span>HUJUM KUCHI (ATTACK)</span><span id="stat-attack-val">80%</span></div>
+                        <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden"><div id="stat-attack-bar" class="bg-red-500 h-full" style="width: 80%"></div></div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-0.5"><span>HAYOTIY KUCH (HEALTH)</span><span id="stat-health-val">45%</span></div>
+                        <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden"><div id="stat-health-bar" class="bg-green-500 h-full" style="width: 45%"></div></div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-0.5"><span>MASOFA (RANGE)</span><span id="stat-range-val">90%</span></div>
+                        <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden"><div id="stat-range-bar" class="bg-blue-500 h-full" style="width: 90%"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Start Button -->
+            <button id="start-btn" onclick="startGame()" class="w-full bg-gradient-to-r from-yellow-500 via-amber-500 to-orange-500 text-slate-950 font-black py-4 px-6 rounded-2xl text-xl uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all shadow-lg border-b-4 border-orange-700">
+                Jangga Kirish! ⚔️
+            </button>
+        </div>
+    </div>
+
+    <!-- O'YIN TUGASHI EKRANI (WIN/LOSE) -->
+    <div id="game-over-screen" class="hidden absolute inset-0 bg-slate-950/95 z-50 flex flex-col items-center justify-center p-4 text-white">
+        <div class="max-w-md w-full bg-slate-900 border-4 border-red-500 rounded-3xl p-8 text-center shadow-2xl" id="game-over-box">
+            <h2 id="game-result-title" class="text-5xl font-black text-red-500 uppercase tracking-widest mb-4">Mag'lubiyat!</h2>
+            <p id="game-result-desc" class="text-lg text-slate-300 mb-6">Siz 5-o'rinni egalladingiz.</p>
+            
+            <div class="bg-slate-850 p-4 rounded-2xl mb-6 border border-slate-800 flex justify-around shadow-inner">
+                <div>
+                    <p class="text-xs text-slate-400 uppercase font-bold">Yo'q qilindi</p>
+                    <p id="stats-kills" class="text-3xl font-black text-yellow-400">0</p>
+                </div>
+                <div class="w-px bg-slate-700"></div>
+                <div>
+                    <p class="text-xs text-slate-400 uppercase font-bold">Kuch Kuboklari</p>
+                    <p id="stats-cubes" class="text-3xl font-black text-green-400">0</p>
+                </div>
+            </div>
+
+            <button onclick="resetToMenu()" class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-black py-4 px-6 rounded-2xl text-lg uppercase tracking-wider hover:from-blue-400 hover:to-indigo-500 transition-all active:scale-95 shadow-lg">
+                Asosiy Menyu 🏠
+            </button>
+        </div>
+    </div>
+
+    <!-- IN-GAME HUD DISPLAY -->
+    <div id="game-hud" class="hidden absolute top-4 left-4 right-4 pointer-events-none z-10 flex justify-between items-start text-white">
+        <!-- Chap tomonda: O'yinchi holati -->
+        <div class="flex flex-col gap-1 bg-slate-900/90 p-3 rounded-2xl border border-slate-700/80 backdrop-blur-md pointer-events-auto shadow-xl">
+            <div class="flex items-center gap-3">
+                <span id="hud-avatar" class="text-3xl bg-slate-800 p-1.5 rounded-xl border border-slate-700">🤠</span>
+                <div>
+                    <h3 id="hud-name" class="font-extrabold text-sm leading-none text-yellow-300">Siz (Kolt)</h3>
+                    <div class="flex items-center gap-1.5 mt-1.5 text-xs text-green-400 font-bold">
+                        <span>💪 <span id="hud-power-cubes" class="text-white font-black bg-green-600/30 px-1.5 py-0.5 rounded">0</span> Kuch</span>
+                    </div>
+                </div>
+            </div>
+            <!-- Sog'lik ko'rsatkichi -->
+            <div class="w-44 bg-slate-950 h-5 rounded-full mt-3 overflow-hidden border border-slate-800 relative shadow-inner">
+                <div id="hud-hp-bar" class="bg-gradient-to-r from-green-500 to-emerald-400 h-full w-full transition-all duration-100"></div>
+                <div id="hud-hp-text" class="absolute inset-0 flex items-center justify-center text-[10px] font-black drop-shadow-md">4000/4000</div>
+            </div>
+            <!-- O'q to'lish ko'rsatkichi (Ammo) -->
+            <div class="flex gap-1.5 mt-2">
+                <div class="w-[48px] bg-slate-950 h-2.5 rounded overflow-hidden border border-slate-800"><div id="hud-ammo-1" class="bg-gradient-to-r from-orange-500 to-amber-400 h-full w-full"></div></div>
+                <div class="w-[48px] bg-slate-950 h-2.5 rounded overflow-hidden border border-slate-800"><div id="hud-ammo-2" class="bg-gradient-to-r from-orange-500 to-amber-400 h-full w-full"></div></div>
+                <div class="w-[48px] bg-slate-950 h-2.5 rounded overflow-hidden border border-slate-800"><div id="hud-ammo-3" class="bg-gradient-to-r from-orange-500 to-amber-400 h-full w-full"></div></div>
+            </div>
+            <!-- Avtomatik sog'ayish holati ko'rsatkichi -->
+            <div id="regen-status" class="text-[9px] text-emerald-400 font-bold mt-1 animate-pulse hidden">❇️ Sog'ayish faol</div>
+        </div>
+
+        <!-- O'ng tomonda: Omon qolganlar va xarita holati -->
+        <div class="flex flex-col gap-1 items-end">
+            <div class="bg-slate-900/90 p-3 rounded-2xl border border-slate-700/80 backdrop-blur-md flex items-center gap-4 shadow-xl">
+                <div class="text-right">
+                    <p class="text-[10px] text-slate-400 uppercase font-black">Brawlerlar</p>
+                    <p id="hud-alive-count" class="text-2xl font-black text-red-500">10 / 10</p>
+                </div>
+                <div class="h-8 w-px bg-slate-700"></div>
+                <div class="text-right">
+                    <p class="text-[10px] text-slate-400 uppercase font-black">Zaharli Zona</p>
+                    <p id="hud-zone-timer" class="text-2xl font-black text-yellow-400 animate-pulse">Tarqalmoqda</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MOBIL JOVSTIKLAR (Faqat sensorli ekran uchun faollashadi) -->
+    <div id="mobile-controls" class="hidden absolute bottom-8 left-8 right-8 z-20 pointer-events-none justify-between items-end">
+        <!-- Harakatlanish Joystigi (Chapda) -->
+        <div id="joystick-container" class="w-32 h-32 bg-slate-900/40 border-2 border-slate-500/50 rounded-full relative pointer-events-auto flex items-center justify-center backdrop-blur-xs">
+            <div id="joystick-handle" class="w-12 h-12 bg-slate-100 rounded-full shadow-lg absolute pointer-events-none transition-transform duration-75"></div>
+        </div>
+
+        <!-- Hujum va Super tugmalari (O'ngda) -->
+        <div class="flex flex-col gap-4 items-center pointer-events-auto">
+            <!-- Super Tugmasi -->
+            <button id="btn-super" class="w-18 h-18 bg-yellow-600 border-2 border-yellow-300 rounded-full flex items-center justify-center text-white font-black shadow-2xl relative overflow-hidden opacity-50 active:scale-90 transition-all">
+                <span class="text-2xl">🔥</span>
+                <div id="super-cooldown-overlay" class="absolute inset-0 bg-black/60 flex items-center justify-center text-xs">0%</div>
+            </button>
+            <!-- Oddiy Hujum Tugmasi -->
+            <button id="btn-shoot" class="w-22 h-22 bg-red-600 border-4 border-red-400 rounded-full flex items-center justify-center text-white font-black shadow-2xl active:scale-95 transition-all">
+                <span class="text-4xl">🎯</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- GAME CANVAS CONTAINER -->
+    <div class="w-full h-full flex items-center justify-center bg-slate-950 overflow-hidden">
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <!-- KOD SCRIPTINI BOSHLASH -->
+    <script>
+        // --- SOUND EFFECTS (Web Audio API) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'shoot') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(150, audioCtx.currentTime + 0.15);
+                    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.15);
+                } else if (type === 'super') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.35);
+                    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.35);
+                } else if (type === 'hit') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                    osc.frequency.linearRampToValueAtTime(60, audioCtx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.1);
+                } else if (type === 'cube') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                    osc.frequency.setValueAtTime(450, audioCtx.currentTime + 0.08);
+                    osc.frequency.setValueAtTime(600, audioCtx.currentTime + 0.16);
+                    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.3);
+                } else if (type === 'die') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.4);
+                    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.4);
+                } else if (type === 'regen') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.15);
+                    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.15);
+                } else if (type === 'wall_break') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + 0.25);
+                    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.25);
+                } else if (type === 'win') {
+                    const notes = [261.63, 329.63, 392.00, 523.25];
+                    notes.forEach((freq, idx) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.type = 'triangle';
+                        o.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.12);
+                        g.gain.setValueAtTime(0.15, audioCtx.currentTime + idx * 0.12);
+                        g.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + idx * 0.12 + 0.2);
+                        o.start(audioCtx.currentTime + idx * 0.12);
+                        o.stop(audioCtx.currentTime + idx * 0.12 + 0.25);
+                    });
+                }
+            } catch (err) {
+                console.log("Audio xatosi: " + err);
+            }
+        }
+
+        // --- GLOBAL CONFIGS & TYPES ---
+        const BRAWLERS = {
+            colt: {
+                name: "Kolt",
+                emoji: "🤠",
+                maxHp: 3200,
+                speed: 4.2,
+                range: 380,
+                damage: 440,
+                reloadSpeed: 900,
+                projectileSpeed: 13,
+                shotCooldown: 100,
+                burstCount: 3,
+                color: "#3b82f6",
+                desc: "Uzoq masofaga aniq va ketma-ket o'q otadi. Salomatligi kamroq, ammo juda tezkor.",
+                superName: "O'q Bo'roni 🌪️",
+                stats: { attack: 85, health: 45, range: 90 }
+            },
+            shelly: {
+                name: "Shelli",
+                emoji: "👩‍🎤",
+                maxHp: 4600,
+                speed: 3.8,
+                range: 240,
+                damage: 290, // pellet
+                reloadSpeed: 1100,
+                projectileSpeed: 11,
+                shotCooldown: 0,
+                burstCount: 5,
+                color: "#a855f7",
+                desc: "Yaqin masofadan shatgan yordamida sochib otadi. O'rta masofada ham mukammal kurashadi.",
+                superName: "Katta portlash 💥",
+                stats: { attack: 70, health: 65, range: 60 }
+            },
+            primo: {
+                name: "Primo",
+                emoji: "🤼‍♂️",
+                maxHp: 6800,
+                speed: 4.4,
+                range: 110,
+                damage: 580,
+                reloadSpeed: 800,
+                projectileSpeed: 16,
+                shotCooldown: 70,
+                burstCount: 3,
+                color: "#ef4444",
+                desc: "Yaqin masofali afsonaviy polvon. Juda yuqori salomatlik va tezlikka ega.",
+                superName: "Polvon Sakrashi 🚀",
+                stats: { attack: 60, health: 95, range: 25 }
+            }
+        };
+
+        const BOT_NAMES = ['Sherali', 'Bobur', 'Temur', 'Iskandar', 'Sardor', 'Doston', 'Alisher', 'Jahongir', 'Rustam'];
+
+        // --- GAME ENVIRONMENT SETUP ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Virtual joystik sozlamalari
+        let isTouchDevice = false;
+        let joystickActive = false;
+        let joystickStart = { x: 0, y: 0 };
+        let joystickCurrent = { x: 0, y: 0 };
+        let joystickVector = { x: 0, y: 0 };
+
+        // Mobil tugmalar uchun voqealar
+        const btnShoot = document.getElementById('btn-shoot');
+        const btnSuper = document.getElementById('btn-super');
+        const superCooldownOverlay = document.getElementById('super-cooldown-overlay');
+
+        // Ekran silkinişi
+        let screenShakeAmount = 0;
+
+        function triggerScreenShake(val) {
+            screenShakeAmount = val;
+        }
+
+        // Ekran o'lchamlarini moslash
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // --- GAME STATE VARIABLES ---
+        let gameActive = false;
+        let selectedType = 'colt';
+        let player = null;
+        let brawlers = [];
+        let bullets = [];
+        let boxes = [];
+        let walls = []; // Devorlar va to'siqlar
+        let powerCubes = [];
+        let particles = [];
+        let bushes = [];
+        
+        // Zaharli zona parametrlari (Showdown)
+        let mapSize = 2000; // Xaritani kattalashtirdik (2000x2000)
+        let zoneRadius = 1000;
+        let zoneTargetRadius = 1000;
+        let zoneShrinkSpeed = 0.08;
+        let zoneCenter = { x: 1000, y: 1000 };
+
+        // O'yinchi kiritish holatlari
+        const keys = {};
+        let mousePos = { x: 0, y: 0 };
+        let isMouseDown = false;
+
+        // --- EVENTS & CONTROL LISTENERS ---
+        window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
+        window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+        
+        window.addEventListener('mousemove', (e) => {
+            mousePos.x = e.clientX;
+            mousePos.y = e.clientY;
+        });
+        window.addEventListener('mousedown', (e) => {
+            if (e.button === 0 && gameActive) {
+                isMouseDown = true;
+            }
+        });
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 0) {
+                isMouseDown = false;
+            }
+        });
+
+        // Sensorli ekran (Mobile) Joystick
+        window.addEventListener('touchstart', (e) => {
+            isTouchDevice = true;
+            document.getElementById('mobile-controls').classList.remove('hidden');
+            document.getElementById('mobile-controls').classList.add('flex');
+            
+            const touch = e.touches[0];
+            if (touch.clientX < window.innerWidth / 2) {
+                joystickActive = true;
+                joystickStart = { x: touch.clientX, y: touch.clientY };
+                joystickCurrent = { x: touch.clientX, y: touch.clientY };
+                document.getElementById('joystick-container').style.transform = `translate(${touch.clientX - 64}px, ${touch.clientY - 64}px)`;
+                document.getElementById('joystick-container').style.position = 'absolute';
+                document.getElementById('joystick-container').style.left = '0px';
+                document.getElementById('joystick-container').style.top = '0px';
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchmove', (e) => {
+            if (!joystickActive) return;
+            const touch = Array.from(e.touches).find(t => t.clientX < window.innerWidth / 2);
+            if (touch) {
+                joystickCurrent = { x: touch.clientX, y: touch.clientY };
+                
+                let dx = joystickCurrent.x - joystickStart.x;
+                let dy = joystickCurrent.y - joystickStart.y;
+                let dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist > 50) {
+                    dx = (dx / dist) * 50;
+                    dy = (dy / dist) * 50;
+                }
+                
+                joystickVector = { x: dx / 50, y: dy / 50 };
+                document.getElementById('joystick-handle').style.transform = `translate(${dx}px, ${dy}px)`;
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchend', (e) => {
+            if (e.touches.length === 0 || !Array.from(e.touches).some(t => t.clientX < window.innerWidth / 2)) {
+                joystickActive = false;
+                joystickVector = { x: 0, y: 0 };
+                document.getElementById('joystick-handle').style.transform = `translate(0px, 0px)`;
+                document.getElementById('joystick-container').style.position = 'static';
+                document.getElementById('joystick-container').style.transform = 'none';
+            }
+        });
+
+        btnShoot.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (player && player.ammo > 0) {
+                player.shootAtNearest();
+            }
+        });
+
+        btnSuper.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (player && player.superCharge >= 100) {
+                player.useSuper();
+            }
+        });
+
+        // --- CHARACTER SELECTOR ---
+        function selectBrawler(type) {
+            selectedType = type;
+            const data = BRAWLERS[type];
+            
+            document.querySelectorAll('.brawler-card').forEach(btn => {
+                btn.classList.remove('border-yellow-500');
+                btn.classList.add('border-transparent');
+            });
+            document.getElementById(`btn-${type}`).classList.add('border-yellow-500');
+            document.getElementById(`btn-${type}`).classList.remove('border-transparent');
+
+            // Ma'lumot yangilash va stats barlarini to'ldirish
+            document.getElementById('info-name').textContent = data.name;
+            document.getElementById('info-super-name').textContent = `Super: ${data.superName}`;
+            document.getElementById('info-desc').textContent = data.desc;
+
+            // Stat visualizatsiya
+            document.getElementById('stat-attack-val').textContent = `${data.stats.attack}%`;
+            document.getElementById('stat-attack-bar').style.width = `${data.stats.attack}%`;
+            document.getElementById('stat-health-val').textContent = `${data.stats.health}%`;
+            document.getElementById('stat-health-bar').style.width = `${data.stats.health}%`;
+            document.getElementById('stat-range-val').textContent = `${data.stats.range}%`;
+            document.getElementById('stat-range-bar').style.width = `${data.stats.range}%`;
+        }
+
+        // --- INITIALIZE & START GAME ---
+        function startGame() {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-hud').classList.remove('hidden');
+
+            const myBrawler = BRAWLERS[selectedType];
+            document.getElementById('hud-avatar').textContent = myBrawler.emoji;
+            document.getElementById('hud-name').textContent = `Siz (${myBrawler.name})`;
+
+            initGame();
+            gameActive = true;
+            requestAnimationFrame(gameLoop);
+        }
+
+        function initGame() {
+            brawlers = [];
+            bullets = [];
+            boxes = [];
+            walls = [];
+            powerCubes = [];
+            particles = [];
+            zoneRadius = 1000;
+            zoneTargetRadius = 1000;
+
+            // 1. O'yinchini markazda yaratish
+            player = new Brawler(mapSize / 2, mapSize / 2, selectedType, false, "Siz");
+            brawlers.push(player);
+
+            // 2. Botlarni yaratish
+            const brawlerTypes = ['colt', 'shelly', 'primo'];
+            for (let i = 0; i < 9; i++) {
+                const bType = brawlerTypes[Math.floor(Math.random() * brawlerTypes.length)];
+                const name = BOT_NAMES[i % BOT_NAMES.length];
+                
+                let rx, ry, distToPlayer;
+                do {
+                    rx = Math.random() * (mapSize - 300) + 150;
+                    ry = Math.random() * (mapSize - 300) + 150;
+                    distToPlayer = Math.hypot(rx - player.x, ry - player.y);
+                } while (distToPlayer < 400);
+
+                brawlers.push(new Brawler(rx, ry, bType, true, name));
+            }
+
+            // 3. Qutilarni yaratish
+            for (let i = 0; i < 28; i++) {
+                let bx, by;
+                // Bir-biriga va o'yinchiga o'ta yaqin bo'lmasligi kerak
+                do {
+                    bx = Math.random() * (mapSize - 400) + 200;
+                    by = Math.random() * (mapSize - 400) + 200;
+                } while (Math.hypot(bx - player.x, by - player.y) < 200);
+
+                boxes.push({
+                    id: i,
+                    x: bx,
+                    y: by,
+                    hp: 3200,
+                    maxHp: 3200,
+                    size: 45
+                });
+            }
+
+            // 4. Mapda Devorlar yaratish (Steel va Destructible Wall)
+            generateMapObstacles();
+
+            // 5. Butalar yaratish
+            createBushes();
+        }
+
+        function generateMapObstacles() {
+            walls = [];
+            // Devor guruhlarini yaratamiz
+            const wallTemplates = [
+                // Xaritadagi turli joylarga joylashgan devorlar zanjiri
+                { x: 500, y: 500, w: 120, h: 40, destructible: false },
+                { x: 500, y: 540, w: 40, h: 120, destructible: true },
+                { x: 1400, y: 600, w: 160, h: 40, destructible: false },
+                { x: 1400, y: 640, w: 40, h: 120, destructible: true },
+                { x: 600, y: 1400, w: 40, h: 160, destructible: true },
+                { x: 640, y: 1400, w: 120, h: 40, destructible: false },
+                { x: 1300, y: 1300, w: 150, h: 40, destructible: false },
+                { x: 1300, y: 1340, w: 40, h: 150, destructible: true },
+                
+                // Markaz atrofidagi to'siqlar
+                { x: 850, y: 700, w: 300, h: 30, destructible: true },
+                { x: 850, y: 1270, w: 300, h: 30, destructible: true },
+                { x: 700, y: 850, w: 30, h: 300, destructible: false },
+                { x: 1270, y: 850, w: 30, h: 300, destructible: false }
+            ];
+
+            wallTemplates.forEach((w, idx) => {
+                walls.push({
+                    id: idx,
+                    x: w.x,
+                    y: w.y,
+                    w: w.w,
+                    h: w.h,
+                    destructible: w.destructible
+                });
+            });
+        }
+
+        function createBushes() {
+            bushes = [];
+            for (let i = 0; i < 16; i++) {
+                bushes.push({
+                    x: Math.random() * (mapSize - 400) + 200,
+                    y: Math.random() * (mapSize - 400) + 200,
+                    radius: Math.random() * 70 + 70
+                });
+            }
+        }
+
+        // --- BRAWLER CLASS ---
+        class Brawler {
+            constructor(x, y, type, isBot, name) {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.isBot = isBot;
+                this.name = name;
+                
+                const data = BRAWLERS[type];
+                this.maxHp = data.maxHp;
+                this.hp = data.maxHp;
+                this.speed = data.speed;
+                this.range = data.range;
+                this.damage = data.damage;
+                this.reloadSpeed = data.reloadSpeed;
+                this.color = data.color;
+                this.emoji = data.emoji;
+
+                this.radius = 24;
+                this.angle = 0;
+                this.powerCubes = 0;
+                this.kills = 0;
+
+                // Qurol holati
+                this.ammo = 3;
+                this.lastShotTime = 0;
+                this.lastReloadTime = Date.now();
+                
+                // Auto-Regeneration (Sog'ayish)
+                this.lastCombatTime = Date.now(); // Hujum qilinganda yoki zarar olganda yangilanadi
+                this.regenTimer = 0;
+
+                // Super (Ultimate)
+                this.superCharge = 0;
+                
+                // Bot AI holatlari
+                this.target = null;
+                this.aiState = 'wander';
+                this.aiStateTimer = 0;
+                this.moveTarget = { x: this.x, y: this.y };
+
+                this.inBush = false;
+                this.opacity = 1;
+            }
+
+            update() {
+                if (this.hp > this.maxHp) this.hp = this.maxHp;
+
+                // Ammo reload
+                const now = Date.now();
+                if (this.ammo < 3 && now - this.lastReloadTime > this.reloadSpeed) {
+                    this.ammo++;
+                    this.lastReloadTime = now;
+                    if (!this.isBot) updateHUD();
+                }
+
+                // Avtomatik sog'ayish (Auto-Regen): 3 soniya jang bo'lmagan bo'lsa
+                if (now - this.lastCombatTime > 3000) {
+                    if (this.hp < this.maxHp) {
+                        this.regenTimer++;
+                        // Har 30 ta kadrda (taxminan 0.5 soniyada) ma'lum miqdor hayot tiklanadi
+                        if (this.regenTimer >= 30) {
+                            const healAmount = Math.round(this.maxHp * 0.08); // 8% joriy jondan tiklanish
+                            this.hp = Math.min(this.maxHp, this.hp + healAmount);
+                            this.regenTimer = 0;
+                            playSound('regen');
+                            createExplosion(this.x, this.y, '#10b981', 4);
+                            if (!this.isBot) {
+                                document.getElementById('regen-status').classList.remove('hidden');
+                                updateHUD();
+                            }
+                        }
+                    } else {
+                        if (!this.isBot) document.getElementById('regen-status').classList.add('hidden');
+                    }
+                } else {
+                    if (!this.isBot) document.getElementById('regen-status').classList.add('hidden');
+                }
+
+                // Butalar ichida yashirinish
+                this.inBush = false;
+                for (let bush of bushes) {
+                    if (Math.hypot(this.x - bush.x, this.y - bush.y) < bush.radius) {
+                        this.inBush = true;
+                        break;
+                    }
+                }
+                this.opacity = this.inBush ? 0.4 : 1;
+
+                // Zahar zonasi zarari
+                const distToCenter = Math.hypot(this.x - zoneCenter.x, this.y - zoneCenter.y);
+                if (distToCenter > zoneRadius) {
+                    if (Math.random() < 0.015) { // zahar zarari chastotasi
+                        this.takeDamage(200 + this.powerCubes * 30, "Zahar");
+                        createDamageText(this.x, this.y - 35, "ZAHAR!", "#f43f5e");
+                        triggerScreenShake(3);
+                    }
+                }
+
+                if (this.isBot) {
+                    this.updateBotAI();
+                } else {
+                    this.updatePlayerMovement();
+                }
+            }
+
+            updatePlayerMovement() {
+                let dx = 0;
+                let dy = 0;
+
+                if (isTouchDevice && joystickActive) {
+                    dx = joystickVector.x * this.speed;
+                    dy = joystickVector.y * this.speed;
+                } else {
+                    if (keys['w'] || keys['arrowup']) dy = -1;
+                    if (keys['s'] || keys['arrowdown']) dy = 1;
+                    if (keys['a'] || keys['arrowleft']) dx = -1;
+                    if (keys['d'] || keys['arrowright']) dx = 1;
+
+                    if (dx !== 0 && dy !== 0) {
+                        dx *= 0.7071;
+                        dy *= 0.7071;
+                    }
+
+                    dx *= this.speed;
+                    dy *= this.speed;
+                }
+
+                // Devorlar, qutilar va chegaralar bilan to'qnashuv
+                this.moveAndCollide(dx, dy);
+
+                if (isTouchDevice) {
+                    if (joystickActive) {
+                        this.angle = Math.atan2(joystickVector.y, joystickVector.x);
+                    }
+                } else {
+                    const screenCenterX = canvas.width / 2;
+                    const screenCenterY = canvas.height / 2;
+                    this.angle = Math.atan2(mousePos.y - screenCenterY, mousePos.x - screenCenterX);
+                    
+                    if (isMouseDown) {
+                        this.shoot();
+                    }
+                }
+            }
+
+            updateBotAI() {
+                this.aiStateTimer--;
+
+                let nearestEnemy = null;
+                let minDist = 999999;
+
+                for (let other of brawlers) {
+                    if (other === this || other.hp <= 0) continue;
+                    if (other.inBush && Math.hypot(this.x - other.x, this.y - other.y) > 220) continue;
+
+                    let d = Math.hypot(this.x - other.x, this.y - other.y);
+                    if (d < minDist) {
+                        minDist = d;
+                        nearestEnemy = other;
+                    }
+                }
+
+                if (this.aiStateTimer <= 0) {
+                    this.aiStateTimer = 50 + Math.random() * 100;
+                    
+                    if (this.hp < this.maxHp * 0.35 && nearestEnemy && minDist < 350) {
+                        this.aiState = 'flee';
+                    } else if (nearestEnemy && minDist < this.range * 1.4) {
+                        this.aiState = 'hunt';
+                        this.target = nearestEnemy;
+                    } else {
+                        this.aiState = 'wander';
+                        let nearestItem = this.findNearestTargetItem();
+                        if (nearestItem) {
+                            this.moveTarget = { x: nearestItem.x, y: nearestItem.y };
+                        } else {
+                            this.moveTarget = {
+                                x: this.x + (Math.random() - 0.5) * 500,
+                                y: this.y + (Math.random() - 0.5) * 500
+                            };
+                        }
+                    }
+                }
+
+                let dx = 0;
+                let dy = 0;
+
+                if (this.aiState === 'flee' && nearestEnemy) {
+                    const angle = Math.atan2(this.y - nearestEnemy.y, this.x - nearestEnemy.x);
+                    dx = Math.cos(angle) * this.speed;
+                    dy = Math.sin(angle) * this.speed;
+                    this.angle = angle;
+                } else if (this.aiState === 'hunt' && this.target && this.target.hp > 0) {
+                    const dist = Math.hypot(this.x - this.target.x, this.y - this.target.y);
+                    const angle = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+                    this.angle = angle;
+
+                    if (dist > this.range * 0.8) {
+                        dx = Math.cos(angle) * this.speed;
+                        dy = Math.sin(angle) * this.speed;
+                    } else {
+                        dx = Math.cos(angle + Math.PI/2) * (this.speed * 0.6);
+                        dy = Math.sin(angle + Math.PI/2) * (this.speed * 0.6);
+                    }
+
+                    if (dist <= this.range && this.ammo > 0 && Math.random() < 0.12) {
+                        this.shoot();
+                    }
+                } else {
+                    const distToTarget = Math.hypot(this.x - this.moveTarget.x, this.y - this.moveTarget.y);
+                    if (distToTarget > 15) {
+                        const angle = Math.atan2(this.moveTarget.y - this.y, this.moveTarget.x - this.x);
+                        dx = Math.cos(angle) * this.speed;
+                        dy = Math.sin(angle) * this.speed;
+                        this.angle = angle;
+                    }
+
+                    let nearbyBox = boxes.find(b => Math.hypot(this.x - b.x, this.y - b.y) < this.range);
+                    if (nearbyBox && this.ammo > 0 && Math.random() < 0.06) {
+                        this.angle = Math.atan2(nearbyBox.y - this.y, nearbyBox.x - this.x);
+                        this.shoot();
+                    }
+                }
+
+                if (this.x < 120 || this.x > mapSize - 120 || this.y < 120 || this.y > mapSize - 120) {
+                    this.moveTarget = { x: mapSize / 2, y: mapSize / 2 };
+                }
+
+                this.moveAndCollide(dx, dy);
+            }
+
+            findNearestTargetItem() {
+                let nearest = null;
+                let minDist = 999999;
+
+                for (let cube of powerCubes) {
+                    let d = Math.hypot(this.x - cube.x, this.y - cube.y);
+                    if (d < minDist) {
+                        minDist = d;
+                        nearest = cube;
+                    }
+                }
+                if (nearest) return nearest;
+
+                for (let box of boxes) {
+                    let d = Math.hypot(this.x - box.x, this.y - box.y);
+                    if (d < minDist) {
+                        minDist = d;
+                        nearest = box;
+                    }
+                }
+                return nearest;
+            }
+
+            moveAndCollide(dx, dy) {
+                let nextX = this.x + dx;
+                let nextY = this.y + dy;
+
+                if (nextX < this.radius) nextX = this.radius;
+                if (nextX > mapSize - this.radius) nextX = mapSize - this.radius;
+                if (nextY < this.radius) nextY = this.radius;
+                if (nextY > mapSize - this.radius) nextY = mapSize - this.radius;
+
+                // 1. Devorlar bilan to'qnashuv
+                for (let wall of walls) {
+                    let closestX = Math.max(wall.x, Math.min(nextX, wall.x + wall.w));
+                    let closestY = Math.max(wall.y, Math.min(nextY, wall.y + wall.h));
+                    let dist = Math.hypot(nextX - closestX, nextY - closestY);
+                    
+                    if (dist < this.radius) {
+                        let angle = Math.atan2(nextY - closestY, nextX - closestX);
+                        nextX = closestX + Math.cos(angle) * this.radius;
+                        nextY = closestY + Math.sin(angle) * this.radius;
+                    }
+                }
+
+                // 2. Qutilar bilan to'qnashuv
+                for (let box of boxes) {
+                    let closestX = Math.max(box.x - box.size/2, Math.min(nextX, box.x + box.size/2));
+                    let closestY = Math.max(box.y - box.size/2, Math.min(nextY, box.y + box.size/2));
+                    let dist = Math.hypot(nextX - closestX, nextY - closestY);
+                    
+                    if (dist < this.radius) {
+                        let angle = Math.atan2(nextY - closestY, nextX - closestX);
+                        nextX = closestX + Math.cos(angle) * this.radius;
+                        nextY = closestY + Math.sin(angle) * this.radius;
+                    }
+                }
+
+                this.x = nextX;
+                this.y = nextY;
+            }
+
+            shoot() {
+                const now = Date.now();
+                if (this.ammo <= 0 || now - this.lastShotTime < 450) return;
+
+                this.ammo--;
+                this.lastShotTime = now;
+                this.lastReloadTime = now;
+                this.lastCombatTime = now; // Jang vaqti yangilandi (sog'ayish to'xtaydi)
+
+                if (!this.isBot) {
+                    updateHUD();
+                }
+
+                if (this.type === 'colt') {
+                    playSound('shoot');
+                    let count = 0;
+                    const burstInterval = setInterval(() => {
+                        if (this.hp <= 0 || count >= 3) {
+                            clearInterval(burstInterval);
+                            return;
+                        }
+                        bullets.push(new Bullet(
+                            this.x + Math.cos(this.angle) * 20,
+                            this.y + Math.sin(this.angle) * 20,
+                            this.angle + (Math.random() - 0.5) * 0.04,
+                            this,
+                            false
+                        ));
+                        count++;
+                    }, BRAWLERS.colt.shotCooldown);
+
+                } else if (this.type === 'shelly') {
+                    playSound('shoot');
+                    const baseAngle = this.angle;
+                    const angles = [baseAngle - 0.22, baseAngle - 0.11, baseAngle, baseAngle + 0.11, baseAngle + 0.22];
+                    angles.forEach(ang => {
+                        bullets.push(new Bullet(
+                            this.x + Math.cos(ang) * 20,
+                            this.y + Math.sin(ang) * 20,
+                            ang,
+                            this,
+                            false
+                        ));
+                    });
+
+                } else if (this.type === 'primo') {
+                    playSound('shoot');
+                    let count = 0;
+                    const punchInterval = setInterval(() => {
+                        if (this.hp <= 0 || count >= 3) {
+                            clearInterval(punchInterval);
+                            return;
+                        }
+                        bullets.push(new Bullet(
+                            this.x + Math.cos(this.angle) * 15,
+                            this.y + Math.sin(this.angle) * 15,
+                            this.angle + (Math.random() - 0.5) * 0.08,
+                            this,
+                            false,
+                            true
+                        ));
+                        count++;
+                    }, BRAWLERS.primo.shotCooldown);
+                }
+            }
+
+            shootAtNearest() {
+                let nearest = null;
+                let minDist = 999999;
+                for (let other of brawlers) {
+                    if (other === this || other.hp <= 0) continue;
+                    let d = Math.hypot(this.x - other.x, this.y - other.y);
+                    if (d < minDist) {
+                        minDist = d;
+                        nearest = other;
+                    }
+                }
+                
+                if (nearest) {
+                    this.angle = Math.atan2(nearest.y - this.y, nearest.x - this.x);
+                }
+                this.shoot();
+            }
+
+            useSuper() {
+                if (this.superCharge < 100) return;
+                this.superCharge = 0;
+                this.lastCombatTime = Date.now();
+                
+                if (!this.isBot) {
+                    updateHUD();
+                }
+
+                playSound('super');
+                triggerScreenShake(12); // Kuchli ekran silkinişi
+                createExplosion(this.x, this.y, '#f59e0b', 35);
+
+                if (this.type === 'colt') {
+                    // Devorlarni yoruvchi Super O'qlar
+                    let count = 0;
+                    const superInterval = setInterval(() => {
+                        if (this.hp <= 0 || count >= 12) {
+                            clearInterval(superInterval);
+                            return;
+                        }
+                        bullets.push(new Bullet(
+                            this.x + Math.cos(this.angle) * 20,
+                            this.y + Math.sin(this.angle) * 20,
+                            this.angle + (Math.random() - 0.5) * 0.08,
+                            this,
+                            true
+                        ));
+                        count++;
+                    }, 65);
+
+                } else if (this.type === 'shelly') {
+                    // Devorlarni va g'ishtlarni yakson qiluvchi kuchli shatgan portlashi
+                    const baseAngle = this.angle;
+                    const angles = [
+                        baseAngle - 0.35, baseAngle - 0.22, baseAngle - 0.11, 
+                        baseAngle, baseAngle + 0.11, baseAngle + 0.22, baseAngle + 0.35
+                    ];
+                    angles.forEach(ang => {
+                        bullets.push(new Bullet(
+                            this.x + Math.cos(ang) * 20,
+                            this.y + Math.sin(ang) * 20,
+                            ang,
+                            this,
+                            true
+                        ));
+                    });
+
+                } else if (this.type === 'primo') {
+                    // Katta masofali sakrash, devorlarni yakson qiluvchi zarba
+                    const jumpDist = 240;
+                    const targetX = this.x + Math.cos(this.angle) * jumpDist;
+                    const targetY = this.y + Math.sin(this.angle) * jumpDist;
+                    
+                    let self = this;
+                    createExplosion(this.x, this.y, '#ef4444', 18);
+                    this.x = Math.max(this.radius, Math.min(mapSize - this.radius, targetX));
+                    this.y = Math.max(this.radius, Math.min(mapSize - this.radius, targetY));
+
+                    setTimeout(() => {
+                        playSound('hit');
+                        triggerScreenShake(15);
+                        createExplosion(self.x, self.y, '#f97316', 45);
+                        
+                        // Devorlarni buzish (faqat g'ishtli destructible)
+                        for (let i = walls.length - 1; i >= 0; i--) {
+                            let wall = walls[i];
+                            // Agar sakrab tushgan joy devorga yaqin bo'lsa va u buziladigan bo'lsa
+                            if (wall.destructible) {
+                                let closestX = Math.max(wall.x, Math.min(self.x, wall.x + wall.w));
+                                let closestY = Math.max(wall.y, Math.min(self.y, wall.y + wall.h));
+                                if (Math.hypot(self.x - closestX, self.y - closestY) < 140) {
+                                    playSound('wall_break');
+                                    createExplosion(wall.x + wall.w/2, wall.y + wall.h/2, '#854d0e', 15);
+                                    walls.splice(i, 1);
+                                }
+                            }
+                        }
+
+                        brawlers.forEach(other => {
+                            if (other === self || other.hp <= 0) return;
+                            let d = Math.hypot(self.x - other.x, self.y - other.y);
+                            if (d < 160) {
+                                other.takeDamage(1300 + self.powerCubes * 150, self);
+                                let ang = Math.atan2(other.y - self.y, other.x - self.x);
+                                other.x += Math.cos(ang) * 60;
+                                other.y += Math.sin(ang) * 60;
+                            }
+                        });
+                        boxes.forEach(box => {
+                            let d = Math.hypot(self.x - box.x, self.y - box.y);
+                            if (d < 160) {
+                                box.hp -= (1300 + self.powerCubes * 150);
+                            }
+                        });
+                    }, 250);
+                }
+            }
+
+            takeDamage(amount, source) {
+                if (this.hp <= 0) return;
+                this.hp -= amount;
+                this.lastCombatTime = Date.now(); // Jang holati yangilandi (sog'ayish to'xtaydi)
+                
+                playSound('hit');
+                createExplosion(this.x, this.y, '#f87171', 6);
+                triggerScreenShake(4);
+
+                createDamageText(this.x + (Math.random() - 0.5)*25, this.y - 25, `-${Math.round(amount)}`, '#fef08a');
+
+                if (source && source instanceof Brawler && source !== this) {
+                    source.superCharge = Math.min(100, source.superCharge + (amount / source.maxHp) * 125);
+                    if (!source.isBot) {
+                        updateHUD();
+                    }
+                }
+
+                if (this.hp <= 0) {
+                    this.die(source);
+                }
+
+                if (!this.isBot) {
+                    updateHUD();
+                }
+            }
+
+            die(killer) {
+                playSound('die');
+                createExplosion(this.x, this.y, this.color, 30);
+                
+                const dropCubes = Math.max(1, this.powerCubes + 1);
+                for (let i = 0; i < dropCubes; i++) {
+                    powerCubes.push({
+                        x: this.x + (Math.random() - 0.5) * 70,
+                        y: this.y + (Math.random() - 0.5) * 70
+                    });
+                }
+
+                if (killer && killer instanceof Brawler) {
+                    killer.kills++;
+                }
+
+                if (!this.isBot) {
+                    endGame(false);
+                } else {
+                    checkGameStatus();
+                }
+            }
+
+            draw() {
+                if (this.isBot && this.inBush) {
+                    const distToPlayer = Math.hypot(this.x - player.x, this.y - player.y);
+                    if (distToPlayer > 200) return;
+                }
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.globalAlpha = this.opacity;
+
+                // 1. Tagidagi soya / Rang doirasi (Yorqin neon effekt)
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.isBot ? 'rgba(239, 68, 68, 0.25)' : 'rgba(59, 130, 246, 0.25)';
+                ctx.fill();
+                ctx.strokeStyle = this.isBot ? '#ef4444' : '#3b82f6';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // 2. Yo'nalish ko'rsatkichi qurol
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(Math.cos(this.angle) * (this.radius + 14), Math.sin(this.angle) * (this.radius + 14));
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 4;
+                ctx.stroke();
+
+                // 3. Emoji qahramon tanasi
+                ctx.font = '28px system-ui';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.emoji, 0, 0);
+
+                ctx.restore();
+
+                // Ism va HP Chizg'ichi
+                ctx.save();
+                ctx.font = 'bold 11px Arial';
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.shadowColor = '#000000';
+                ctx.shadowBlur = 4;
+                
+                const displayName = `${this.name} [${this.powerCubes}]`;
+                ctx.fillText(displayName, this.x, this.y - this.radius - 22);
+
+                const barWidth = 44;
+                const barHeight = 6;
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+                ctx.fillRect(this.x - barWidth / 2, this.y - this.radius - 14, barWidth, barHeight);
+
+                const hpPct = Math.max(0, this.hp / this.maxHp);
+                ctx.fillStyle = this.isBot ? '#ef4444' : '#22c55e';
+                ctx.fillRect(this.x - barWidth / 2, this.y - this.radius - 14, barWidth * hpPct, barHeight);
+                ctx.restore();
+            }
+
+            // Nishon ko'rsatgich lazer chiziqlarini chizish (Faqat haqiqiy o'yinchi uchun)
+            drawAimGuide() {
+                if (this.isBot) return;
+
+                ctx.save();
+                ctx.globalAlpha = 0.35;
+
+                if (this.type === 'colt') {
+                    // Lazer ko'rsatkichi (To'g'ri nozik chiziq)
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y);
+                    ctx.lineTo(this.x + Math.cos(this.angle) * this.range, this.y + Math.sin(this.angle) * this.range);
+                    ctx.strokeStyle = '#3b82f6';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([8, 6]);
+                    ctx.stroke();
+
+                    // Diapazon oxiridagi nuqta
+                    ctx.beginPath();
+                    ctx.arc(this.x + Math.cos(this.angle) * this.range, this.y + Math.sin(this.angle) * this.range, 5, 0, Math.PI * 2);
+                    ctx.fillStyle = '#3b82f6';
+                    ctx.fill();
+
+                } else if (this.type === 'shelly') {
+                    // Tarqalish burchagi (Konus shaklida)
+                    const baseAngle = this.angle;
+                    const leftAngle = baseAngle - 0.22;
+                    const rightAngle = baseAngle + 0.22;
+
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y);
+                    ctx.lineTo(this.x + Math.cos(leftAngle) * this.range, this.y + Math.sin(leftAngle) * this.range);
+                    ctx.arc(this.x, this.y, this.range, leftAngle, rightAngle);
+                    ctx.lineTo(this.x, this.y);
+                    ctx.strokeStyle = '#a855f7';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([6, 4]);
+                    ctx.stroke();
+
+                } else if (this.type === 'primo') {
+                    // Yaqin urish radiusi (aylana segment)
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.range, this.angle - 0.6, this.angle + 0.6);
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([4, 4]);
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // --- BULLET CLASS ---
+        class Bullet {
+            constructor(x, y, angle, owner, isSuper = false, isPunch = false) {
+                this.x = x;
+                this.y = y;
+                this.angle = angle;
+                this.owner = owner;
+                this.isSuper = isSuper;
+                this.isPunch = isPunch;
+
+                const brawlerData = BRAWLERS[owner.type];
+                this.speed = isPunch ? brawlerData.projectileSpeed : (isSuper ? brawlerData.projectileSpeed * 1.25 : brawlerData.projectileSpeed);
+                this.damage = isSuper ? brawlerData.damage * 1.6 : brawlerData.damage;
+                this.damage *= (1 + owner.powerCubes * 0.12); // kuch kubiklari ta'siri (12% qo'shimcha kuch)
+
+                this.startX = x;
+                this.startY = y;
+                this.range = isPunch ? brawlerData.range : (isSuper ? brawlerData.range * 1.35 : brawlerData.range);
+                this.radius = isPunch ? 28 : (isSuper ? 12 : 7);
+                this.active = true;
+                
+                // Trail particle uchun taymer
+                this.trailTimer = 0;
+            }
+
+            update() {
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed;
+
+                // Trail (orqadan qoladigan chiroyli izlar)
+                this.trailTimer++;
+                if (this.trailTimer % 2 === 0) {
+                    particles.push({
+                        x: this.x,
+                        y: this.y,
+                        vx: (Math.random() - 0.5) * 1.5,
+                        vy: (Math.random() - 0.5) * 1.5,
+                        radius: this.isSuper ? Math.random() * 5 + 3 : Math.random() * 3 + 1,
+                        color: this.isSuper ? '#f59e0b' : (this.owner.isBot ? '#ef4444' : '#3b82f6'),
+                        alpha: 0.7,
+                        decay: 0.04
+                    });
+                }
+
+                const traveled = Math.hypot(this.x - this.startX, this.y - this.startY);
+                if (traveled > this.range) {
+                    this.active = false;
+                    return;
+                }
+
+                // 1. Devorlar bilan to'qnashuv
+                for (let i = walls.length - 1; i >= 0; i--) {
+                    let wall = walls[i];
+                    // Devor doirasiga / to'rtburchagiga o'q tegishini tekshirish
+                    if (this.x > wall.x && this.x < wall.x + wall.w &&
+                        this.y > wall.y && this.y < wall.y + wall.h) {
+                        
+                        // Super kuchlar g'ishtli devorlarni portlatishi mumkin
+                        if (this.isSuper && wall.destructible) {
+                            playSound('wall_break');
+                            createExplosion(wall.x + wall.w/2, wall.y + wall.h/2, '#78350f', 16);
+                            triggerScreenShake(7);
+                            walls.splice(i, 1);
+                        } else {
+                            createExplosion(this.x, this.y, '#94a3b8', 6);
+                        }
+
+                        this.active = false;
+                        return;
+                    }
+                }
+
+                // 2. Qutilar bilan to'qnashuv
+                for (let box of boxes) {
+                    let d = Math.hypot(this.x - box.x, this.y - box.y);
+                    if (d < this.radius + box.size / 2) {
+                        box.hp -= this.damage;
+                        this.active = false;
+                        createExplosion(this.x, this.y, '#eab308', 5);
+                        
+                        if (box.hp <= 0) {
+                            playSound('cube');
+                            powerCubes.push({ x: box.x, y: box.y });
+                            createExplosion(box.x, box.y, '#eab308', 14);
+                        }
+                        return;
+                    }
+                }
+
+                // 3. Brawlerlar bilan to'qnashuv
+                for (let other of brawlers) {
+                    if (other === this.owner || other.hp <= 0) continue;
+
+                    let d = Math.hypot(this.x - other.x, this.y - other.y);
+                    if (d < this.radius + other.radius) {
+                        other.takeDamage(this.damage, this.owner);
+                        
+                        if (this.isPunch) {
+                            other.x += Math.cos(this.angle) * 12;
+                            other.y += Math.sin(this.angle) * 12;
+                        }
+
+                        this.active = false;
+                        return;
+                    }
+                }
+
+                if (this.x < 0 || this.x > mapSize || this.y < 0 || this.y > mapSize) {
+                    this.active = false;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                if (this.isPunch) {
+                    ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = this.isSuper ? '#fbbf24' : (this.owner.isBot ? '#ef4444' : '#60a5fa');
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        // --- VISUAL EFFECTS & PARTICLE SYSTEM ---
+        function createExplosion(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    radius: Math.random() * 5 + 2,
+                    color: color,
+                    alpha: 1,
+                    decay: Math.random() * 0.04 + 0.015
+                });
+            }
+        }
+
+        let damageTexts = [];
+        function createDamageText(x, y, text, color) {
+            damageTexts.push({
+                x: x,
+                y: y,
+                text: text,
+                color: color,
+                alpha: 1,
+                vy: -1.2
+            });
+        }
+
+        // --- GAME LOOP ---
+        function gameLoop(timestamp) {
+            if (!gameActive) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            brawlers = brawlers.filter(b => b.hp > 0);
+            brawlers.forEach(b => b.update());
+            bullets = bullets.filter(b => b.active);
+            bullets.forEach(b => b.update());
+            boxes = boxes.filter(b => b.hp > 0);
+
+            // Kuch kubiklarini yig'ish (Power Cubes)
+            for (let b of brawlers) {
+                for (let i = powerCubes.length - 1; i >= 0; i--) {
+                    let cube = powerCubes[i];
+                    let d = Math.hypot(b.x - cube.x, b.y - cube.y);
+                    if (d < b.radius + 18) {
+                        playSound('cube');
+                        b.powerCubes++;
+                        b.maxHp += 450;
+                        b.hp += 450;
+                        b.damage += 60;
+                        
+                        createExplosion(cube.x, cube.y, '#10b981', 10);
+                        powerCubes.splice(i, 1);
+
+                        if (!b.isBot) {
+                            updateHUD();
+                        }
+                    }
+                }
+            }
+
+            // Zahar zonasi kichrayishi (Showdown)
+            zoneTargetRadius -= 0.06;
+            if (zoneRadius > zoneTargetRadius) {
+                zoneRadius -= zoneShrinkSpeed;
+            }
+            if (zoneRadius < 180) zoneRadius = 180;
+
+            // Kameraning siljishi va Ekran Silkinişi (Camera Screen Shake)
+            ctx.save();
+            
+            let shakeX = 0;
+            let shakeY = 0;
+            if (screenShakeAmount > 0.1) {
+                shakeX = (Math.random() - 0.5) * screenShakeAmount;
+                shakeY = (Math.random() - 0.5) * screenShakeAmount;
+                screenShakeAmount *= 0.9; // Sekin kamayishi
+            }
+
+            // Kamera markazi: O'yinchini markazda ushlab turish
+            ctx.translate(canvas.width / 2 - player.x + shakeX, canvas.height / 2 - player.y + shakeY);
+
+            // 1. Zamin / Arena
+            drawArenaGround();
+
+            // 2. Butalarni chizish
+            for (let bush of bushes) {
+                ctx.beginPath();
+                ctx.arc(bush.x, bush.y, bush.radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(21, 128, 61, 0.55)';
+                ctx.fill();
+                ctx.strokeStyle = '#166534';
+                ctx.lineWidth = 5;
+                ctx.stroke();
+            }
+
+            // 3. Devorlar va To'siqlarni chizish
+            for (let wall of walls) {
+                ctx.save();
+                if (wall.destructible) {
+                    // G'ishtli / Buziladigan devor (Jigarrang/Yog'och teksturali)
+                    ctx.fillStyle = '#78350f';
+                    ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+                    ctx.strokeStyle = '#a16207';
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+                    
+                    // Buziladigan belgisi
+                    ctx.fillStyle = '#b45309';
+                    ctx.font = '12px Arial';
+                    ctx.fillText('🪵', wall.x + wall.w/2 - 6, wall.y + wall.h/2 + 4);
+                } else {
+                    // Temir devor (Mustahkam/Kulrang)
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+                    ctx.strokeStyle = '#475569';
+                    ctx.lineWidth = 4;
+                    ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+
+                    // Mustahkam belgisi
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = '12px Arial';
+                    ctx.fillText('🔩', wall.x + wall.w/2 - 6, wall.y + wall.h/2 + 4);
+                }
+                ctx.restore();
+            }
+
+            // 4. Kuch kubiklarini chizish
+            for (let cube of powerCubes) {
+                ctx.save();
+                ctx.translate(cube.x, cube.y);
+                ctx.beginPath();
+                ctx.rect(-12, -12, 24, 24);
+                ctx.fillStyle = '#10b981';
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px Arial';
+                ctx.fillText('⚡', -6, 5);
+                ctx.restore();
+            }
+
+            // 5. Qutilarni chizish (Boxes)
+            for (let box of boxes) {
+                ctx.save();
+                ctx.translate(box.x, box.y);
+                
+                ctx.fillStyle = '#854d0e';
+                ctx.fillRect(-box.size/2, -box.size/2, box.size, box.size);
+                ctx.strokeStyle = '#ca8a04';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(-box.size/2, -box.size/2, box.size, box.size);
+
+                ctx.strokeStyle = '#451a03';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-box.size/3, -box.size/3);
+                ctx.lineTo(box.size/3, box.size/3);
+                ctx.moveTo(box.size/3, -box.size/3);
+                ctx.lineTo(-box.size/3, box.size/3);
+                ctx.stroke();
+
+                const hpPct = box.hp / box.maxHp;
+                ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                ctx.fillRect(-22, -box.size/2 - 12, 44, 5);
+                ctx.fillStyle = '#ca8a04';
+                ctx.fillRect(-22, -box.size/2 - 12, 44 * hpPct, 5);
+
+                ctx.restore();
+            }
+
+            // 6. Nishon chizig'ini nurlantirish
+            if (player && player.hp > 0) {
+                player.drawAimGuide();
+            }
+
+            // 7. O'qlar va Brawlerlar
+            bullets.forEach(b => b.draw());
+            brawlers.forEach(b => b.draw());
+
+            // 8. Zahar zonasi
+            drawZaharZona();
+
+            // 9. Zarrachalar (Particles)
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                } else {
+                    ctx.save();
+                    ctx.globalAlpha = p.alpha;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color;
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            // 10. Zarar Matnlari
+            for (let i = damageTexts.length - 1; i >= 0; i--) {
+                let dt = damageTexts[i];
+                dt.y += dt.vy;
+                dt.alpha -= 0.025;
+                if (dt.alpha <= 0) {
+                    damageTexts.splice(i, 1);
+                } else {
+                    ctx.save();
+                    ctx.globalAlpha = dt.alpha;
+                    ctx.font = 'bold 17px Arial';
+                    ctx.fillStyle = dt.color;
+                    ctx.strokeStyle = '#000000';
+                    ctx.lineWidth = 3.5;
+                    ctx.strokeText(dt.text, dt.x, dt.y);
+                    ctx.fillText(dt.text, dt.x, dt.y);
+                    ctx.restore();
+                }
+            }
+
+            ctx.restore();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function drawArenaGround() {
+            const gridSize = 100;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, mapSize, mapSize);
+
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let x = 0; x <= mapSize; x += gridSize) {
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, mapSize);
+            }
+            for (let y = 0; y <= mapSize; y += gridSize) {
+                ctx.moveTo(0, y);
+                ctx.lineTo(mapSize, y);
+            }
+            ctx.stroke();
+
+            // Tashqi Chegara (Xavf)
+            ctx.strokeStyle = '#e11d48';
+            ctx.lineWidth = 10;
+            ctx.strokeRect(0, 0, mapSize, mapSize);
+        }
+
+        function drawZaharZona() {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(168, 85, 247, 0.45)';
+            ctx.lineWidth = 15;
+            ctx.beginPath();
+            ctx.arc(zoneCenter.x, zoneCenter.y, zoneRadius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(168, 85, 247, 0.18)';
+            ctx.beginPath();
+            ctx.arc(zoneCenter.x, zoneCenter.y, zoneRadius, 0, Math.PI * 2);
+            ctx.rect(mapSize, 0, -mapSize, mapSize);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // --- HUD STATS UPDATE ---
+        function updateHUD() {
+            if (!player) return;
+
+            document.getElementById('hud-power-cubes').textContent = player.powerCubes;
+
+            const hpPct = Math.max(0, player.hp / player.maxHp);
+            document.getElementById('hud-hp-bar').style.width = `${hpPct * 100}%`;
+            document.getElementById('hud-hp-text').textContent = `${Math.round(player.hp)} / ${player.maxHp}`;
+
+            // Ammo chiziqlari
+            for (let i = 1; i <= 3; i++) {
+                const ammoBar = document.getElementById(`hud-ammo-${i}`);
+                if (player.ammo >= i) {
+                    ammoBar.style.width = '100%';
+                    ammoBar.style.backgroundColor = '#f97316';
+                } else if (player.ammo === i - 1) {
+                    const reloadProgress = (Date.now() - player.lastReloadTime) / player.reloadSpeed;
+                    ammoBar.style.width = `${Math.min(100, reloadProgress * 100)}%`;
+                    ammoBar.style.backgroundColor = '#fcd34d';
+                } else {
+                    ammoBar.style.width = '0%';
+                }
+            }
+
+            document.getElementById('hud-alive-count').textContent = `${brawlers.length} / 10`;
+
+            // Super tugmasi quvvati va ko'rinishi
+            if (isTouchDevice) {
+                btnSuper.style.opacity = player.superCharge >= 100 ? '1' : '0.5';
+                superCooldownOverlay.textContent = player.superCharge >= 100 ? 'SUPER!' : `${Math.round(player.superCharge)}%`;
+                if (player.superCharge >= 100) {
+                    btnSuper.classList.add('animate-pulse');
+                } else {
+                    btnSuper.classList.remove('animate-pulse');
+                }
+            }
+        }
+
+        function checkGameStatus() {
+            updateHUD();
+            const aliveCount = brawlers.filter(b => b.hp > 0).length;
+            if (aliveCount === 1 && player.hp > 0) {
+                endGame(true);
+            }
+        }
+
+        // --- END GAME MECHANICS ---
+        function endGame(isWin) {
+            gameActive = false;
+            
+            const overScreen = document.getElementById('game-over-screen');
+            const resultTitle = document.getElementById('game-result-title');
+            const resultDesc = document.getElementById('game-result-desc');
+            const box = document.getElementById('game-over-box');
+
+            overScreen.classList.remove('hidden');
+            
+            document.getElementById('stats-kills').textContent = player.kills;
+            document.getElementById('stats-cubes').textContent = player.powerCubes;
+
+            const rank = brawlers.length;
+
+            if (isWin) {
+                playSound('win');
+                resultTitle.textContent = "G'alaba! 🏆";
+                resultTitle.className = "text-5xl font-black text-yellow-400 uppercase tracking-widest mb-4 animate-bounce";
+                resultDesc.textContent = "Siz Showdown arenasida tengsiz ekanligingizni isbotladingiz!";
+                box.className = "max-w-md w-full bg-slate-900 border-4 border-yellow-400 rounded-3xl p-8 text-center shadow-2xl neon-border";
+            } else {
+                resultTitle.textContent = "Mag'lubiyat! 💀";
+                resultTitle.className = "text-5xl font-black text-red-500 uppercase tracking-widest mb-4";
+                resultDesc.textContent = `Siz ${rank}-o'rinni egalladingiz. Yanada yaxshiroq harakat qiling!`;
+                box.className = "max-w-md w-full bg-slate-900 border-4 border-red-500 rounded-3xl p-8 text-center shadow-2xl";
+            }
+        }
+
+        function resetToMenu() {
+            document.getElementById('game-over-screen').classList.add('hidden');
+            document.getElementById('start-screen').classList.remove('hidden');
+            document.getElementById('game-hud').classList.add('hidden');
+            
+            isMouseDown = false;
+            joystickActive = false;
+            joystickVector = { x:0, y:0 };
+        }
+
+        setInterval(() => {
+            if (gameActive) {
+                updateHUD();
+            }
+        }, 300);
+
+    </script>
+</body>
+</html>
